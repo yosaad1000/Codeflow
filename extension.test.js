@@ -17,6 +17,10 @@ test("declares an activated VS Code command and extension entry point", () => {
   assert.ok(manifest.activationEvents.includes("onCommand:codeflowArchitectureExplorer.generate"));
   assert.ok(manifest.contributes.commands.some((item) => item.command === "codeflowArchitectureExplorer.open"));
   assert.ok(manifest.contributes.commands.some((item) => item.command === "codeflowArchitectureExplorer.refresh"));
+  assert.ok(manifest.contributes.commands.some((item) => item.command === "codeflowArchitectureExplorer.setAnthropicApiKey"));
+  assert.ok(manifest.contributes.commands.some((item) => item.command === "codeflowArchitectureExplorer.removeAnthropicApiKey"));
+  assert.ok(manifest.contributes.commands.some((item) => item.command === "codeflowArchitectureExplorer.explainSelectedCode"));
+  assert.equal(manifest.contributes.configuration.properties["codeflow.anthropic.model"].default, "claude-sonnet-4-20250514");
 });
 
 test("collects source files from workspace folders and applies analysis limits", async () => {

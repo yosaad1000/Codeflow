@@ -79,8 +79,38 @@
         "command": "codeflowArchitectureExplorer.showCallees",
         "title": "Codeflow: Show Function Callees",
         "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.setAnthropicApiKey",
+        "title": "Codeflow: Set Anthropic API Key",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.removeAnthropicApiKey",
+        "title": "Codeflow: Remove Anthropic API Key",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.anthropicApiKeyStatus",
+        "title": "Codeflow: Check Anthropic API Key Status",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.explainSelectedCode",
+        "title": "Codeflow: Explain Selected Code with Anthropic",
+        "category": "Codeflow"
       }
     ],
+    "configuration": {
+      "title": "Codeflow Architecture Explorer",
+      "properties": {
+        "codeflow.anthropic.model": {
+          "type": "string",
+          "default": "claude-sonnet-4-20250514",
+          "description": "Anthropic model used only when you explicitly request an explanation of selected code."
+        }
+      }
+    },
     "views": {
       "explorer": [
         {
@@ -160,6 +190,11 @@
         },
         {
           "command": "codeflowArchitectureExplorer.showArchitecturalContext",
+          "when": "editorTextFocus",
+          "group": "navigation"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.explainSelectedCode",
           "when": "editorTextFocus",
           "group": "navigation"
         }

@@ -2,6 +2,14 @@ import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import * as vscode from "vscode";
 
+import {
+  DEFAULT_ANTHROPIC_MODEL,
+  explainSelectedCode,
+  hasAnthropicApiKey,
+  MAX_EXPLANATION_CHARS,
+  removeAnthropicApiKey,
+  saveAnthropicApiKey,
+} from "./anthropicClient.js";
 import { analyzeFiles } from "./analyzer.js";
 import { ArchitectureTreeProvider } from "./architectureTreeProvider.js";
 import { sourceSelection } from "./sourceNavigation.js";
@@ -39,6 +47,10 @@ export function activate(context) {
   register(context, "codeflowArchitectureExplorer.showDependencies", (node) => showRelated(node, "imports"));
   register(context, "codeflowArchitectureExplorer.showCallers", (node) => showRelated(node, "callers"));
   register(context, "codeflowArchitectureExplorer.showCallees", (node) => showRelated(node, "callees"));
+  register(context, "codeflowArchitectureExplorer.setAnthropicApiKey", () => setAnthropicKey());
+  register(context, "codeflowArchitectureExplorer.removeAnthropicApiKey", () => removeAnthropicKey());
+  register(context, "codeflowArchitectureExplorer.anthropicApiKeyStatus", () => showAnthropicKeyStatus());
+  register(context, "codeflowArchitectureExplorer.explainSelectedCode", () => explainSelection());
 }
 
 export function deactivate() {
@@ -233,6 +245,104 @@ async function searchArchitecture() {
     value: treeProvider.filter,
   });
   if (filter !== undefined) treeProvider.setFilter(filter);
+}
+
+async function setAnthropicKey() {
+  const replacing = await hasAnthropicApiKey(extensionContext.secrets);
+  const key = await vscode.window.showInputBox({
+    prompt: replacing ? "Replace the saved Anthropic API key" : "Enter your Anthropic API key",
+    placeHolder: "Paste API key (input is masked)",
+    password: true,
+    ignoreFocusOut: true,
+  });
+  if (key === undefined) return;
+  await saveAnthropicApiKey(extensionContext.secrets, key);
+  vscode.window.showInformationMessage("Anthropic API key saved securely in VS Code SecretStorage.");
+}
+
+async function removeAnthropicKey() {
+  if (!await hasAnthropicApiKey(extensionContext.secrets)) {
+    vscode.window.showInformationMessage("No Anthropic API key is saved.");
+    return;
+  }
+  const confirmation = await vscode.window.showWarningMessage(
+    "Remove the saved Anthropic API key from VS Code SecretStorage?",
+    { modal: true },
+    "Remove Key",
+  );
+  if (confirmation !== "Remove Key") return;
+  await removeAnthropicApiKey(extensionContext.secrets);
+  vscode.window.showInformationMessage("Anthropic API key removed from VS Code SecretStorage.");
+}
+
+async function showAnthropicKeyStatus() {
+  const configured = await hasAnthropicApiKey(extensionContext.secrets);
+  vscode.window.showInformationMessage(configured
+    ? "An Anthropic API key is saved securely in VS Code SecretStorage."
+    : "No Anthropic API key is saved. Use “Codeflow: Set Anthropic API Key” to add one.");
+}
+
+async function explainSelection() {
+  const editor = vscode.window.activeTextEditor;
+  if (!editor || editor.selection.isEmpty) {
+    vscode.window.showInformationMessage("Select code in an editor before requesting an Anthropic explanation.");
+    return;
+  }
+
+  const code = editor.document.getText(editor.selection);
+  if (!code.trim()) {
+    vscode.window.showInformationMessage("Select non-empty code before requesting an Anthropic explanation.");
+    return;
+  }
+  if (code.length > MAX_EXPLANATION_CHARS) {
+    vscode.window.showErrorMessage(`Select at most ${MAX_EXPLANATION_CHARS.toLocaleString()} characters for an explanation.`);
+    return;
+  }
+  if (!await hasAnthropicApiKey(extensionContext.secrets)) {
+    vscode.window.showInformationMessage("No Anthropic API key is saved. Use “Codeflow: Set Anthropic API Key” first.");
+    return;
+  }
+
+  const startLine = editor.selection.start.line + 1;
+  const endLine = editor.selection.end.line + 1;
+  const language = editor.document.languageId;
+  const consent = await vscode.window.showWarningMessage(
+    "Send the selected code to Anthropic for an AI explanation?",
+    {
+      modal: true,
+      detail: `This request sends exactly the selected text (${code.length.toLocaleString()} characters, lines ${startLine}-${endLine}) and the language identifier "${language}", plus an explanation instruction. It does not send the file path or other workspace files. Anthropic will process the selected code. Your saved API key is sent to Anthropic only in the authentication header. Continue only if you are authorized to share this code.`,
+    },
+    "Send Selected Code to Anthropic",
+  );
+  if (consent !== "Send Selected Code to Anthropic") return;
+
+  const model = vscode.workspace.getConfiguration("codeflow.anthropic")
+    .get("model", DEFAULT_ANTHROPIC_MODEL);
+  const controller = new AbortController();
+  try {
+    const explanation = await vscode.window.withProgress({
+      location: vscode.ProgressLocation.Notification,
+      title: "Explaining selected code with Anthropic",
+      cancellable: true,
+    }, async (_progress, token) => {
+      token.onCancellationRequested(() => controller.abort());
+      return explainSelectedCode({
+        secrets: extensionContext.secrets,
+        code,
+        language,
+        model,
+        consented: true,
+        signal: controller.signal,
+      });
+    });
+    const document = await vscode.workspace.openTextDocument({
+      language: "markdown",
+      content: `# Selected Code Explanation\n\nProvider: Anthropic · Model: ${model}\n\n${explanation}\n`,
+    });
+    await vscode.window.showTextDocument(document, { preview: false });
+  } catch (error) {
+    reportError(error);
+  }
 }
 
 async function showRelated(node, relationshipType) {
