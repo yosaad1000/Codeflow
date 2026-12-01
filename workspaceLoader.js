@@ -13,6 +13,7 @@ const IGNORED_PATH_PARTS = new Set([
 export async function collectWorkspaceFiles(vscode, folders, limits = ANALYSIS_LIMITS) {
   const uris = await vscode.workspace.findFiles(INCLUDE_GLOB, EXCLUDE_GLOB, limits.maxFiles + 1);
   const files = [];
+  const sourceUris = new Map();
   let totalBytes = 0;
   let omittedCount = 0;
 
@@ -40,14 +41,17 @@ export async function collectWorkspaceFiles(vscode, folders, limits = ANALYSIS_L
     }
 
     totalBytes += content.byteLength;
+    const path = folders.length > 1 ? `${workspaceFolder.name}/${relativePath}` : relativePath;
     files.push({
-      path: folders.length > 1 ? `${workspaceFolder.name}/${relativePath}` : relativePath,
+      path,
       content: new TextDecoder("utf-8").decode(content),
     });
+    sourceUris.set(path, uri);
   }
 
   return {
     files,
+    sourceUris,
     name: folders.length === 1 ? folders[0].name : "Workspace",
     omittedCount,
   };

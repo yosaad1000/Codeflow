@@ -90,7 +90,7 @@ function escapeHtml(value = "") {
   })[character]);
 }
 
-function setRepository(files, name, omittedCount = 0) {
+function setRepository(files, name, omittedCount = 0, providedAnalysis = null) {
   if (!files.length) {
     originalFiles = [];
     analysis = null;
@@ -107,9 +107,8 @@ function setRepository(files, name, omittedCount = 0) {
     $("#canvas-legend").hidden = true;
     return;
   }
-
   originalFiles = files;
-  analysis = analyzeFiles(files, name);
+  analysis = providedAnalysis || analyzeFiles(files, name);
   view = { level: "system", componentId: null, symbolId: null };
   transform = { x: 0, y: 0, scale: 1 };
   $("#repository-name").textContent = name;
@@ -374,7 +373,7 @@ function selectComponent(id) {
 function selectSymbol(id) {
   const symbol = analysis.symbols.find((item) => item.id === id);
   if (!symbol) return;
-  view.symbolId = id;
+  view = { level: "component", componentId: symbol.componentId, symbolId: id };
   render();
   showSymbolDetails(symbol);
 }
@@ -441,10 +440,16 @@ function showFileDetails(file) {
   showDetails(`
     <div class="detail-kicker">${escapeHtml(file.language)} · Source file</div>
     <h2 class="detail-title">${escapeHtml(file.path.split("/").pop())}</h2>
-    <p class="source-location">${escapeHtml(file.path)} · ${file.lineCount} lines</p>
+    <p class="source-location">${escapeHtml(file.path)} · ${file.lineCount} lines · Verified file range</p>
+    <button class="detail-link" id="open-file-source" type="button">Open exact source range in editor</button>
     <pre class="source-code" id="file-source"></pre>
     <section class="detail-section"><h3>Symbols in this file</h3><div class="detail-list" id="file-symbols"></div></section>
   `);
+  $("#open-file-source").addEventListener("click", () => requestSourceNavigation({
+    path: file.path,
+    startLine: 1,
+    endLine: file.lineCount,
+  }));
   $("#file-source").textContent = source;
   const list = $("#file-symbols");
   const fileSymbols = analysis.symbols.filter((symbol) => symbol.fileId === file.id);
@@ -457,21 +462,31 @@ function showSymbolDetails(symbol) {
   const source = getSourceText(originalFiles, symbol.source);
   const calls = analysis.relationships.filter((edge) => edge.type === "calls" && edge.sourceId === symbol.id);
   const callers = analysis.relationships.filter((edge) => edge.type === "calls" && edge.targetId === symbol.id);
-  const sourceFile = analysis.files.find((item) => item.id === symbol.fileId);
   showDetails(`
     <div class="detail-kicker">${escapeHtml(symbol.kind)} · Implementation</div>
     <h2 class="detail-title">${escapeHtml(symbol.name)}</h2>
     <div class="detail-signature">${escapeHtml(symbol.signature)}</div>
     <p class="detail-description">${symbol.kind === "function" ? "This operation is extracted from its source definition. The outline below is a heuristic summary of visible statements, not an AI explanation." : "This declaration is detected from source syntax; its domain role has not been inferred."}</p>
     ${symbol.kind === "function" ? `<section class="detail-section"><h3>Algorithm outline · heuristic</h3><div class="pseudocode">${symbol.pseudocode.map((step, index) => `<div class="pseudo-step"><b>${index + 1}.</b><span>${escapeHtml(step)}</span></div>`).join("")}</div></section>
-      <section class="detail-section"><h3>Flow preview</h3><div class="detail-list">${flowMarkup(symbol.pseudocode)}</div></section>` : ""}
+      <section class="detail-section"><h3>Flow preview · inferred</h3><div class="detail-list">${flowMarkup(symbol.flowNodes)}</div></section>` : ""}
     <section class="detail-section"><h3>Connections</h3><div class="detail-list" id="symbol-connections"></div></section>
-    <section class="detail-section"><h3>Source · lines ${symbol.source.startLine}–${symbol.source.endLine}</h3><p class="source-location"><button id="source-file-link" type="button">${escapeHtml(symbol.source.path)}</button> <span>↗</span></p><pre class="source-code" id="symbol-source"></pre></section>
+    <section class="detail-section"><h3>Source · ${escapeHtml(symbol.source.path)}</h3><p class="source-location">Declaration at line ${symbol.source.startLine} · verified; displayed end line ${symbol.source.endLine} is syntax-derived</p><button class="detail-link" id="source-file-link" type="button">Open verified declaration line in editor</button><pre class="source-code" id="symbol-source"></pre></section>
     <section class="detail-section"><h3>Analysis confidence</h3><div class="confidence"><span>Definition location</span><strong>Verified · parser pattern</strong></div><p class="detail-signature">${escapeHtml(symbol.complexity)}</p></section>
     ${annotationMarkup(symbol.id)}
   `);
   $("#symbol-source").textContent = source;
-  $("#source-file-link").addEventListener("click", () => sourceFile && showFileDetails(sourceFile));
+  $("#source-file-link").addEventListener("click", () => requestSourceNavigation({
+    path: symbol.source.path,
+    startLine: symbol.source.startLine,
+    endLine: symbol.source.startLine,
+  }));
+  details.querySelectorAll(".flow-node[data-source-path]").forEach((item) => {
+    item.addEventListener("click", () => requestSourceNavigation({
+      path: item.dataset.sourcePath,
+      startLine: Number(item.dataset.startLine),
+      endLine: Number(item.dataset.endLine),
+    }));
+  });
   const connectionList = $("#symbol-connections");
   const related = [
     ...callers.map((edge) => ({ symbolId: edge.sourceId, label: `called by · ${edge.label}`, edge })),
@@ -488,8 +503,12 @@ function showSymbolDetails(symbol) {
 function flowMarkup(nodes) {
   return nodes.slice(0, 7).map((node, index) => {
     const branch = ["branch", "loop", "exception", "exception-handler"].includes(node.kind);
-    return `${index ? '<div class="flow-arrow">↓</div>' : ""}<div class="flow-node ${branch ? "branch" : ""}">${escapeHtml(node.label)}</div>`;
+    return `${index ? '<div class="flow-arrow">↓</div>' : ""}<button type="button" class="flow-node ${branch ? "branch" : ""}" data-source-path="${escapeHtml(node.source.path)}" data-start-line="${node.source.startLine}" data-end-line="${node.source.endLine}">${escapeHtml(node.label)} · L${node.source.startLine}</button>`;
   }).join("");
+}
+
+function requestSourceNavigation(source) {
+  vscode.postMessage({ type: "navigate", source });
 }
 
 function makeDetailLink(label, action) {
@@ -576,7 +595,26 @@ document.addEventListener("keydown", (event) => {
 window.addEventListener("resize", render);
 window.addEventListener("message", (event) => {
   if (event.data && event.data.type === "workspace" && Array.isArray(event.data.files)) {
-    setRepository(event.data.files, event.data.name, event.data.omittedCount);
+    setRepository(event.data.files, event.data.name, event.data.omittedCount, event.data.analysis);
+    focusTarget(event.data.focus);
   }
 });
 vscode.postMessage({ type: "ready" });
+
+function focusTarget(target) {
+  if (!target || !analysis) return;
+  if (target.kind === "component") {
+    selectComponent(target.id);
+  } else if (target.kind === "symbol") {
+    selectSymbol(target.id);
+  } else if (target.kind === "file") {
+    const file = analysis.files.find((item) => item.path === target.source?.path);
+    if (!file) return;
+    selectComponent(file.componentId);
+    showFileDetails(file);
+  } else {
+    view = { level: "system", componentId: null, symbolId: null };
+    render();
+    showEmptyDetails();
+  }
+}

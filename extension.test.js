@@ -4,13 +4,19 @@ import { readFile } from "node:fs/promises";
 
 import { collectWorkspaceFiles } from "./workspaceLoader.js";
 import { createWebviewHtml } from "./webviewHtml.js";
+import { buildArchitectureTree } from "./architectureTree.js";
+import { ArchitectureTreeProvider } from "./architectureTreeProvider.js";
+import { sourceSelection } from "./sourceNavigation.js";
 
 const manifest = JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
 
 test("declares an activated VS Code command and extension entry point", () => {
   assert.equal(manifest.main, "./extension.js");
-  assert.ok(manifest.activationEvents.includes("onCommand:codeflowArchitectureExplorer.open"));
+  assert.ok(manifest.activationEvents.includes("onView:codeflowArchitectureExplorer.tree"));
+  assert.ok(manifest.contributes.views.explorer.some((item) => item.id === "codeflowArchitectureExplorer.tree"));
+  assert.ok(manifest.activationEvents.includes("onCommand:codeflowArchitectureExplorer.generate"));
   assert.ok(manifest.contributes.commands.some((item) => item.command === "codeflowArchitectureExplorer.open"));
+  assert.ok(manifest.contributes.commands.some((item) => item.command === "codeflowArchitectureExplorer.refresh"));
 });
 
 test("collects source files from workspace folders and applies analysis limits", async () => {
@@ -52,6 +58,7 @@ test("collects source files from workspace folders and applies analysis limits",
 
   assert.equal(result.name, "sample");
   assert.deepEqual(result.files, []);
+  assert.equal(result.sourceUris.size, 0);
   assert.equal(result.omittedCount, 2);
 });
 
@@ -88,6 +95,126 @@ test("names files from multi-root workspaces and skips generated folders", async
   const result = await collectWorkspaceFiles(vscode, [first, second]);
   assert.equal(result.name, "Workspace");
   assert.deepEqual(result.files, [{ path: "frontend/src/app.js", content: "const app = true;" }]);
+  assert.equal(result.sourceUris.get("frontend/src/app.js").fsPath, "C:\\repo\\frontend\\src\\app.js");
+});
+
+test("builds a UI-independent architecture tree with verified source and relationship provenance", () => {
+  const analysis = {
+    repository: { fileCount: 1 },
+    components: [{
+      id: "component:src",
+      name: "src",
+      description: "1 source file grouped by directory.",
+      files: ["file:src/main.js"],
+    }],
+    files: [{
+      id: "file:src/main.js",
+      path: "src/main.js",
+      language: "JavaScript",
+      lineCount: 4,
+    }],
+    symbols: [{
+      id: "symbol:src/main.js:main:1",
+      fileId: "file:src/main.js",
+      name: "main",
+      kind: "function",
+      signature: "main()",
+      source: { path: "src/main.js", startLine: 1, endLine: 4 },
+    }],
+    relationships: [{
+      id: "import:src/main.js:1:./config.js",
+      type: "imports",
+      sourceId: "component:src",
+      targetId: "external:./config.js",
+      label: "./config.js",
+      confidence: 0.65,
+      provenance: "inferred",
+      source: { path: "src/main.js", startLine: 1, endLine: 1 },
+    }],
+  };
+  const tree = buildArchitectureTree(analysis, "sample");
+  const [system, dependencies] = tree.children;
+  const [component] = system.children;
+  const [file] = component.children;
+  const [symbol] = file.children;
+
+  assert.equal(tree.kind, "repository");
+  assert.equal(symbol.source.startLine, 1);
+  assert.equal(symbol.source.endLine, 1);
+  assert.match(symbol.description, /end range is syntax-derived/);
+  assert.equal(symbol.provenance, "verified");
+  assert.equal(component.provenance, "inferred");
+  assert.equal(dependencies.children[0].provenance, "inferred");
+  assert.deepEqual(buildArchitectureTree(analysis, "sample", "main").children[0].children[0].children[0].children.map((node) => node.id), [symbol.id]);
+  assert.deepEqual(buildArchitectureTree(analysis, "sample", "missing").children, []);
+});
+
+test("maps verified one-based source lines to exact VS Code selection offsets", () => {
+  const document = {
+    lineCount: 3,
+    lineAt(line) {
+      return { text: ["first", "a function();", "last"][line] };
+    },
+  };
+
+  assert.deepEqual(sourceSelection({ startLine: 2, endLine: 2 }, document), {
+    startLine: 1,
+    startCharacter: 0,
+    endLine: 1,
+    endCharacter: 13,
+  });
+  assert.equal(sourceSelection({ startLine: 0, endLine: 2 }, document), null);
+  assert.equal(sourceSelection({ startLine: 2, endLine: 4 }, document), null);
+});
+
+test("provides an expandable VS Code tree with item-opening commands", () => {
+  class EventEmitter {
+    constructor() {
+      this.event = () => {};
+    }
+
+    fire() {}
+    dispose() {}
+  }
+  class TreeItem {
+    constructor(label, collapsibleState) {
+      this.label = label;
+      this.collapsibleState = collapsibleState;
+    }
+  }
+  const vscode = {
+    EventEmitter,
+    TreeItem,
+    TreeItemCollapsibleState: { None: 0, Collapsed: 1, Expanded: 2 },
+  };
+  const analysis = {
+    repository: { fileCount: 1 },
+    components: [{
+      id: "component:src",
+      name: "src",
+      description: "Directory grouped component.",
+      files: ["file:src/main.js"],
+    }],
+    files: [{
+      id: "file:src/main.js",
+      path: "src/main.js",
+      language: "JavaScript",
+      lineCount: 1,
+    }],
+    symbols: [],
+    relationships: [],
+  };
+  const provider = new ArchitectureTreeProvider(vscode);
+  assert.deepEqual(provider.getChildren(), []);
+  provider.setAnalysis(analysis, "sample");
+  const [root] = provider.getChildren();
+  const [system] = provider.getChildren(root);
+  const [component] = provider.getChildren(system);
+  const item = provider.getTreeItem(component);
+
+  assert.equal(item.contextValue, "component");
+  assert.equal(item.command.command, "codeflowArchitectureExplorer.openItem");
+  assert.equal(item.collapsibleState, vscode.TreeItemCollapsibleState.Collapsed);
 });
 
 test("builds webview HTML with extension-local resources and a restrictive CSP", () => {

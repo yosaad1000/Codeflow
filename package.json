@@ -11,7 +11,9 @@
     "vscode": "^1.85.0"
   },
   "activationEvents": [
-    "onCommand:codeflowArchitectureExplorer.open"
+    "onCommand:codeflowArchitectureExplorer.open",
+    "onCommand:codeflowArchitectureExplorer.generate",
+    "onView:codeflowArchitectureExplorer.tree"
   ],
   "categories": [
     "Visualization"
@@ -22,8 +24,147 @@
         "command": "codeflowArchitectureExplorer.open",
         "title": "Codeflow: Open Architecture Explorer",
         "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.openItem",
+        "title": "Codeflow: Open Architecture Item",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.generate",
+        "title": "Codeflow: Generate Architecture",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.refresh",
+        "title": "Codeflow: Refresh Architecture",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.analyzeCurrentFile",
+        "title": "Codeflow: Analyze Current File",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.analyzeCurrentFunction",
+        "title": "Codeflow: Analyze Current Function",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.showArchitecturalContext",
+        "title": "Codeflow: Show Architectural Context",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.search",
+        "title": "Codeflow: Search Architecture",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.goToSource",
+        "title": "Codeflow: Go to Source",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.showDependencies",
+        "title": "Codeflow: Show Component Dependencies",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.showCallers",
+        "title": "Codeflow: Show Function Callers",
+        "category": "Codeflow"
+      },
+      {
+        "command": "codeflowArchitectureExplorer.showCallees",
+        "title": "Codeflow: Show Function Callees",
+        "category": "Codeflow"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "codeflowArchitectureExplorer.tree",
+          "name": "Codeflow Architecture"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "codeflowArchitectureExplorer.tree",
+        "contents": "Generate a local architecture map for the active workspace. [Generate Architecture](command:codeflowArchitectureExplorer.generate)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "codeflowArchitectureExplorer.generate",
+          "when": "view == codeflowArchitectureExplorer.tree",
+          "group": "navigation"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.refresh",
+          "when": "view == codeflowArchitectureExplorer.tree",
+          "group": "navigation"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.search",
+          "when": "view == codeflowArchitectureExplorer.tree",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "codeflowArchitectureExplorer.openItem",
+          "when": "view == codeflowArchitectureExplorer.tree && viewItem == component",
+          "group": "inline"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.goToSource",
+          "when": "view == codeflowArchitectureExplorer.tree && (viewItem == file || viewItem == symbol || viewItem == dependency)",
+          "group": "navigation"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.showDependencies",
+          "when": "view == codeflowArchitectureExplorer.tree && viewItem == component",
+          "group": "navigation"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.showCallers",
+          "when": "view == codeflowArchitectureExplorer.tree && viewItem == symbol",
+          "group": "navigation"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.showCallees",
+          "when": "view == codeflowArchitectureExplorer.tree && viewItem == symbol",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "codeflowArchitectureExplorer.showArchitecturalContext",
+          "when": "resourceLangId =~ /.+/",
+          "group": "navigation"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.analyzeCurrentFile",
+          "when": "resourceLangId =~ /.+/",
+          "group": "navigation"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "codeflowArchitectureExplorer.analyzeCurrentFunction",
+          "when": "editorTextFocus",
+          "group": "navigation"
+        },
+        {
+          "command": "codeflowArchitectureExplorer.showArchitecturalContext",
+          "when": "editorTextFocus",
+          "group": "navigation"
+        }
+      ]
+    }
   },
   "scripts": {
     "test": "node --test"

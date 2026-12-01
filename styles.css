@@ -103,7 +103,8 @@ kbd { padding: 2px 5px; border: 1px solid #394355; border-radius: 4px; backgroun
 .annotation { width: 100%; min-height: 65px; resize: vertical; padding: 9px; border: 1px solid #354052; border-radius: 6px; outline: none; background: #111720; color: #d3dbe5; font-size: 10px; line-height: 1.5; }
 .annotation:focus { border-color: #6a9c88; }
 .annotation-status { min-height: 13px; margin-top: 5px; color: #7d8b9f; font-size: 9px; }
-.flow-node { padding: 8px 9px; border: 1px solid #364253; border-radius: 6px; background: #1b2431; color: #c7d1df; font-size: 10px; line-height: 1.5; }
+.flow-node { width: 100%; padding: 8px 9px; border: 1px solid #364253; border-radius: 6px; background: #1b2431; color: #c7d1df; cursor: pointer; font-size: 10px; line-height: 1.5; text-align: left; }
+.flow-node:hover { border-color: var(--accent); color: #e5e7eb; }
 .flow-node.branch { border-color: #695b85; background: #272236; }
 .flow-arrow { padding: 0 0 0 14px; color: #657388; font-size: 10px; }
 

@@ -144,6 +144,8 @@ function extractSymbols(file) {
         fileId: file.id,
         componentId: file.componentId,
         source: sourceReference(file, index + 1, endLine),
+        provenance: "verified",
+        confidence: 1,
         code: lines.slice(index, endLine).join("\n"),
       });
       break;
@@ -289,10 +291,14 @@ export function analyzeFiles(inputFiles, repositoryName = "Repository") {
     symbolsByName.set(symbol.name, entries);
   }
   for (const symbol of symbols.filter((item) => item.kind === "function")) {
-    const calledNames = new Set(
-      [...symbol.code.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)].map((match) => match[1]),
-    );
-    for (const name of calledNames) {
+    const calls = new Map();
+    for (const match of symbol.code.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) {
+      if (!calls.has(match[1])) {
+        const line = symbol.source.startLine + symbol.code.slice(0, match.index).split("\n").length - 1;
+        calls.set(match[1], line);
+      }
+    }
+    for (const [name, line] of calls) {
       const candidates = symbolsByName.get(name) || [];
       for (const candidate of candidates) {
         if (candidate.id === symbol.id || candidate.kind !== "function") continue;
@@ -304,7 +310,7 @@ export function analyzeFiles(inputFiles, repositoryName = "Repository") {
           label: candidate.name,
           confidence: candidates.length === 1 ? 0.8 : 0.45,
           provenance: "inferred",
-          source: symbol.source,
+          source: sourceReference({ path: symbol.source.path }, line, line),
         });
       }
     }

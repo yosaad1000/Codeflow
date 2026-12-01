@@ -42,7 +42,8 @@ test("extracts function symbols, useful outline steps, calls, and exact source l
   assert.ok(!load.pseudocode.some((step) => step === "Perform the operation described by this statement"));
   assert.ok(load.flowNodes.some((node) => node.kind === "branch" && node.source.startLine === 2));
   assert.ok(load.flowNodes.some((node) => node.kind === "exception" && node.source.startLine === 3));
-  assert.ok(analysis.relationships.some((item) => item.type === "calls" && item.label === "parse"));
+  const call = analysis.relationships.find((item) => item.type === "calls" && item.label === "parse");
+  assert.deepEqual(call.source, { path: "app.js", startLine: 5, endLine: 5 });
   assert.equal(getSourceText([{ path: "app.js", content: "one\ntwo\nthree" }], {
     path: "app.js",
     startLine: 2,
