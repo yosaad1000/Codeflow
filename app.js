@@ -1,5 +1,6 @@
 import { analyzeFiles, getSourceText } from "./analyzer.js";
 
+const vscode = acquireVsCodeApi();
 const $ = (selector) => document.querySelector(selector);
 const canvas = $("#architecture-canvas");
 const canvasWrap = $("#canvas-wrap");
@@ -77,14 +78,6 @@ function startsWithConfiguredPort() {
 }`,
   },
 ];
-const SOURCE_EXTENSIONS = new Set([
-  "c", "cc", "cpp", "cs", "css", "go", "h", "html", "java", "js", "jsx", "json",
-  "md", "mjs", "php", "py", "rb", "rs", "sh", "sql", "toml", "ts", "tsx", "vue", "yaml", "yml",
-]);
-const MAX_FILE_BYTES = 1_000_000;
-const MAX_TOTAL_BYTES = 30_000_000;
-const MAX_FILES = 2_500;
-
 let originalFiles = [];
 let analysis = null;
 let view = { level: "system", componentId: null, symbolId: null };
@@ -97,7 +90,24 @@ function escapeHtml(value = "") {
   })[character]);
 }
 
-function setRepository(files, name) {
+function setRepository(files, name, omittedCount = 0) {
+  if (!files.length) {
+    originalFiles = [];
+    analysis = null;
+    $("#repository-name").textContent = name;
+    $("#repository-stats").textContent = "";
+    $("#view-title").textContent = "No supported source files found";
+    $("#view-description").textContent = "Open a workspace containing supported source or configuration files, then refresh.";
+    searchInput.disabled = true;
+    canvas.hidden = true;
+    emptyCanvas.hidden = false;
+    details.hidden = true;
+    emptyDetails.hidden = false;
+    $("#canvas-controls").hidden = true;
+    $("#canvas-legend").hidden = true;
+    return;
+  }
+
   originalFiles = files;
   analysis = analyzeFiles(files, name);
   view = { level: "system", componentId: null, symbolId: null };
@@ -110,7 +120,9 @@ function setRepository(files, name) {
   $("#canvas-controls").hidden = false;
   $("#canvas-legend").hidden = false;
   $("#view-title").textContent = "System architecture";
-  $("#view-description").textContent = "Select a module to inspect its implementation and connections.";
+  $("#view-description").textContent = omittedCount
+    ? "Select a module to inspect its implementation and connections. Some files were omitted by the analysis limits."
+    : "Select a module to inspect its implementation and connections.";
   render();
 }
 
@@ -152,31 +164,9 @@ function node(name, x, y, width, height, options = {}) {
   return group;
 }
 
-function addCanvasStyles() {
-  const style = document.createElementNS(svg, "style");
-  style.textContent = `
-    .map-node { cursor: pointer; outline: none; }
-    .node-rect { fill: #1a2230; stroke: #344153; stroke-width: 1.2; transition: stroke .15s, fill .15s; }
-    .map-node:hover .node-rect, .map-node:focus .node-rect { fill: #202c3a; stroke: #79dcb0; }
-    .node-selected { fill: #1c302c; stroke: #73e0b0; }
-    .node-marker { fill: #73e0b0; }
-    .function-marker { fill: #a88bff; }
-    .node-title { fill: #e4e9f1; font: 600 12px "DM Sans", sans-serif; }
-    .node-subtitle { fill: #8c9aad; font: 10px "DM Mono", monospace; }
-    .edge { stroke: #5cbd93; stroke-width: 1.2; opacity: .7; fill: none; }
-    .edge-inferred { stroke: #a884d8; stroke-dasharray: 4 4; opacity: .68; }
-    .edge-label { fill: #8190a4; font: 9px "DM Mono", monospace; }
-    .repo-title { fill: #abb8ca; font: 10px "DM Mono", monospace; letter-spacing: .7px; }
-    .canvas-frame { fill: none; }
-    .empty-message { fill: #8d9aae; font: 12px "DM Sans", sans-serif; }
-  `;
-  canvas.append(style);
-}
-
 function render() {
   if (!analysis) return;
   canvas.replaceChildren();
-  addCanvasStyles();
   const width = Math.max(640, canvasWrap.clientWidth);
   const height = Math.max(420, canvasWrap.clientHeight);
   canvas.setAttribute("viewBox", `0 0 ${width} ${height}`);
@@ -513,7 +503,7 @@ function makeDetailLink(label, action) {
 }
 
 function annotationMarkup(id) {
-  return `<section class="detail-section"><h3>Your annotation</h3><textarea class="annotation" id="annotation" placeholder="Add a note or correction for your team…"></textarea><div class="annotation-status" id="annotation-status">Saved in this browser for this repository.</div></section>`;
+  return `<section class="detail-section"><h3>Your annotation</h3><textarea class="annotation" id="annotation" placeholder="Add a note or correction for your team…"></textarea><div class="annotation-status" id="annotation-status">Saved locally for this repository.</div></section>`;
 }
 
 function annotationKey(id) {
@@ -559,39 +549,9 @@ function installDragBehavior() {
   };
 }
 
-async function readRepository(fileList) {
-  const eligible = [...fileList].filter((file) => {
-    const extension = file.name.split(".").pop().toLowerCase();
-    return file.webkitRelativePath && file.size <= MAX_FILE_BYTES && SOURCE_EXTENSIONS.has(extension)
-      && !file.webkitRelativePath.split("/").some((part) => [".git", "node_modules", "dist", "build", "coverage", ".next", "vendor", "__pycache__"].includes(part));
-  });
-  const candidates = [];
-  let totalBytes = 0;
-  for (const file of eligible) {
-    if (candidates.length >= MAX_FILES || totalBytes + file.size > MAX_TOTAL_BYTES) break;
-    candidates.push(file);
-    totalBytes += file.size;
-  }
-  if (!candidates.length) {
-    $("#view-description").textContent = "No supported text files found. Try a repository with JavaScript, TypeScript, Python, or common source/config files.";
-    return;
-  }
-  const skippedCount = eligible.length - candidates.length;
-  $("#view-description").textContent = `Reading ${candidates.length} files locally${skippedCount ? ` · ${skippedCount} omitted by analysis limits` : ""}…`;
-  const rootName = candidates[0].webkitRelativePath.split("/")[0] || "Repository";
-  const files = await Promise.all(candidates.map(async (file) => ({
-    path: file.webkitRelativePath.split("/").slice(1).join("/"),
-    content: await file.text(),
-  })));
-  setRepository(files.filter((file) => file.path), rootName);
-  $("#view-description").textContent = skippedCount
-    ? `Select a module to inspect its implementation and connections. ${skippedCount} files were omitted by the 2,500-file / 30 MB limit.`
-    : "Select a module to inspect its implementation and connections.";
-}
-
-$("#repository-input").addEventListener("change", (event) => readRepository(event.target.files));
 $("#demo-button").addEventListener("click", () => setRepository(demoFiles, "Sample service"));
 $("#empty-demo-button").addEventListener("click", () => setRepository(demoFiles, "Sample service"));
+$("#refresh-button").addEventListener("click", () => vscode.postMessage({ type: "refresh" }));
 $("#search-input").addEventListener("input", render);
 $("#zoom-in").addEventListener("click", () => {
   transform.scale = Math.min(1.7, transform.scale + .15);
@@ -614,3 +574,9 @@ document.addEventListener("keydown", (event) => {
   }
 });
 window.addEventListener("resize", render);
+window.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "workspace" && Array.isArray(event.data.files)) {
+    setRepository(event.data.files, event.data.name, event.data.omittedCount);
+  }
+});
+vscode.postMessage({ type: "ready" });

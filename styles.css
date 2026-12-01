@@ -132,3 +132,18 @@ kbd { padding: 2px 5px; border: 1px solid #394355; border-radius: 4px; backgroun
   .details-empty { min-height: 300px; padding: 24px; }
   .detail-content { padding: 22px 18px; }
 }
+
+.map-node { cursor: pointer; outline: none; }
+.node-rect { fill: #1a2230; stroke: #344153; stroke-width: 1.2; transition: stroke .15s, fill .15s; }
+.map-node:hover .node-rect, .map-node:focus .node-rect { fill: #202c3a; stroke: #79dcb0; }
+.node-selected { fill: #1c302c; stroke: #73e0b0; }
+.node-marker { fill: #73e0b0; }
+.function-marker { fill: #a88bff; }
+.node-title { fill: #e4e9f1; font: 600 12px "DM Sans", sans-serif; }
+.node-subtitle { fill: #8c9aad; font: 10px "DM Mono", monospace; }
+.edge { stroke: #5cbd93; stroke-width: 1.2; opacity: .7; fill: none; }
+.edge-inferred { stroke: #a884d8; stroke-dasharray: 4 4; opacity: .68; }
+.edge-label { fill: #8190a4; font: 9px "DM Mono", monospace; }
+.repo-title { fill: #abb8ca; font: 10px "DM Mono", monospace; letter-spacing: .7px; }
+.canvas-frame { fill: none; }
+.empty-message { fill: #8d9aae; font: 12px "DM Sans", sans-serif; }

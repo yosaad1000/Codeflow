@@ -1,7 +1,30 @@
 {
   "name": "codeflow-architecture-explorer",
+  "displayName": "Codeflow Architecture Explorer",
+  "description": "Explore workspace architecture, imports, symbols, and source in VS Code.",
+  "version": "0.1.0",
+  "publisher": "codeflow",
   "private": true,
   "type": "module",
+  "main": "./extension.js",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "activationEvents": [
+    "onCommand:codeflowArchitectureExplorer.open"
+  ],
+  "categories": [
+    "Visualization"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "codeflowArchitectureExplorer.open",
+        "title": "Codeflow: Open Architecture Explorer",
+        "category": "Codeflow"
+      }
+    ]
+  },
   "scripts": {
     "test": "node --test"
   }

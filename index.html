@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#111827">
     <title>Codeflow — Architecture Explorer</title>
-    <link rel="stylesheet" href="./styles.css">
+    <meta http-equiv="Content-Security-Policy" content="__CSP__">
+    <link rel="stylesheet" href="__STYLES_URI__">
   </head>
   <body>
     <main class="app-shell">
@@ -13,12 +14,11 @@
         <a class="brand" href="#" aria-label="Codeflow home"><span class="brand-mark">C</span> codeflow</a>
         <div class="topbar-title">
           <span class="eyebrow">ARCHITECTURE EXPLORER</span>
-          <strong id="repository-name">No repository loaded</strong>
+          <strong id="repository-name">Workspace not loaded</strong>
         </div>
         <div class="topbar-actions">
           <button class="button button-quiet" id="demo-button" type="button">Load demo</button>
-          <label class="button button-primary upload-button" for="repository-input">Open repository</label>
-          <input id="repository-input" type="file" webkitdirectory directory multiple hidden>
+          <button class="button button-primary" id="refresh-button" type="button">Refresh workspace</button>
         </div>
       </header>
 
@@ -28,7 +28,7 @@
             <div>
               <div class="breadcrumbs" id="breadcrumbs" aria-label="Explorer location"></div>
               <h1 id="view-title">Your codebase, made navigable.</h1>
-              <p id="view-description">Open a local repository to map its modules, dependencies, and implementation.</p>
+              <p id="view-description">Open the active workspace to map its modules, dependencies, and implementation.</p>
             </div>
             <div class="search-wrap">
               <span aria-hidden="true">⌕</span>
@@ -45,9 +45,8 @@
             <div class="canvas-empty" id="canvas-empty">
               <div class="empty-art" aria-hidden="true"><span>ƒ</span><i>↗</i><b>◇</b></div>
               <h2>Start with the shape of the system</h2>
-              <p>Choose a repository folder or explore a small sample. Analysis stays in this browser.</p>
+              <p>Open the architecture explorer from VS Code to analyze the active workspace, or explore a sample.</p>
               <div class="empty-actions">
-                <label class="button button-primary" for="repository-input">Choose a folder</label>
                 <button class="button button-quiet" id="empty-demo-button" type="button">Explore sample</button>
               </div>
               <small>JavaScript, TypeScript, and Python symbols · relative imports · no upload</small>
@@ -80,6 +79,6 @@
         </aside>
       </section>
     </main>
-    <script type="module" src="./app.js"></script>
+    <script type="module" src="__APP_URI__" nonce="__NONCE__"></script>
   </body>
 </html>
