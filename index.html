@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#111827">
+    <title>Codeflow — Architecture Explorer</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Codeflow home"><span class="brand-mark">C</span> codeflow</a>
+        <div class="topbar-title">
+          <span class="eyebrow">ARCHITECTURE EXPLORER</span>
+          <strong id="repository-name">No repository loaded</strong>
+        </div>
+        <div class="topbar-actions">
+          <button class="button button-quiet" id="demo-button" type="button">Load demo</button>
+          <label class="button button-primary upload-button" for="repository-input">Open repository</label>
+          <input id="repository-input" type="file" webkitdirectory directory multiple hidden>
+        </div>
+      </header>
+
+      <section class="workspace">
+        <div class="explorer">
+          <div class="explorer-header">
+            <div>
+              <div class="breadcrumbs" id="breadcrumbs" aria-label="Explorer location"></div>
+              <h1 id="view-title">Your codebase, made navigable.</h1>
+              <p id="view-description">Open a local repository to map its modules, dependencies, and implementation.</p>
+            </div>
+            <div class="search-wrap">
+              <span aria-hidden="true">⌕</span>
+              <input id="search-input" type="search" placeholder="Search modules and symbols" aria-label="Search modules and symbols" disabled>
+              <kbd>/</kbd>
+            </div>
+          </div>
+          <div class="notice" id="analysis-notice">
+            <span class="notice-dot"></span>
+            <span>Local static analysis · relationships are labeled by evidence · AI explanations are not connected in this build</span>
+          </div>
+
+          <div class="canvas-wrap" id="canvas-wrap">
+            <div class="canvas-empty" id="canvas-empty">
+              <div class="empty-art" aria-hidden="true"><span>ƒ</span><i>↗</i><b>◇</b></div>
+              <h2>Start with the shape of the system</h2>
+              <p>Choose a repository folder or explore a small sample. Analysis stays in this browser.</p>
+              <div class="empty-actions">
+                <label class="button button-primary" for="repository-input">Choose a folder</label>
+                <button class="button button-quiet" id="empty-demo-button" type="button">Explore sample</button>
+              </div>
+              <small>JavaScript, TypeScript, and Python symbols · relative imports · no upload</small>
+            </div>
+            <svg id="architecture-canvas" class="architecture-canvas" aria-label="Interactive architecture diagram" role="img" hidden></svg>
+            <div class="canvas-controls" id="canvas-controls" hidden>
+              <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+              <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+              <button type="button" id="zoom-fit" aria-label="Fit diagram">Fit</button>
+            </div>
+            <div class="canvas-legend" id="canvas-legend" hidden>
+              <span><i class="legend-line"></i>Verified import</span>
+              <span><i class="legend-line legend-dashed"></i>Inferred call</span>
+            </div>
+          </div>
+          <footer class="workspace-footer" id="workspace-footer">
+            <span>Progressive map <span class="footer-separator">/</span> system → component → symbol</span>
+            <span id="repository-stats"></span>
+          </footer>
+        </div>
+
+        <aside class="details-panel" aria-label="Selected architecture details">
+          <div class="details-empty" id="details-empty">
+            <div class="detail-icon">◎</div>
+            <h2>Explore the map</h2>
+            <p>Select any module or symbol to see its responsibilities, connections, and source.</p>
+            <div class="detail-hint"><kbd>Click</kbd> a node to open details</div>
+          </div>
+          <div class="detail-content" id="detail-content" hidden></div>
+        </aside>
+      </section>
+    </main>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
